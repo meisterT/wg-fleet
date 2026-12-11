@@ -78,6 +78,11 @@
             border-radius: 4px;
             color: #721c24;
         }
+        .hs { padding: 2px 6px; border-radius: 3px; font-weight: bold; font-size: 0.85em; }
+        .hs-fresh { background: #d4edda; color: #155724; }
+        .hs-stale { background: #fff3cd; color: #856404; }
+        .hs-critical { background: #f8d7da; color: #721c24; }
+        .hs-none { background: #e9ecef; color: #495057; }
     </style>
 </head>
 <body>
@@ -184,9 +189,9 @@
                         Unavailable
                     {% elif client.wg_last_handshake %}
                         {{ client.wg_last_handshake.strftime('%Y-%m-%d %H:%M:%S') }}<br>
-                        <span style="color: #999; font-size: 0.85em;">({{ client.wg_last_handshake|humanize }})</span>
+                        <span class="hs hs-{{ client.wg_handshake_state }}">{{ client.wg_last_handshake|humanize }}</span>
                     {% else %}
-                        N/A
+                        <span class="hs hs-none">N/A</span>
                     {% endif %}
                 </td>
             </tr>

@@ -10,6 +10,7 @@ import re
 from datetime import datetime, UTC
 import logging
 
+from config import parse_duration
 from models import Client
 from enrollment import host_key_signature_valid, normalize_host_key, token_matches
 from fleet_registry import as_utc
@@ -503,6 +504,8 @@ async def fleet_detail(
 
     # Optionally merge WireGuard stats
     wg_error = False
+    prune_secs = parse_duration(app_config.prune_timeout).total_seconds()
+    now = datetime.now(UTC)
     try:
         wg_peers = wireguard.list_peers(fleet_config.interface)
         wg_map = {peer['public_key']: peer for peer in wg_peers}
@@ -517,6 +520,12 @@ async def fleet_detail(
             else:
                 client.wg_last_handshake = None
                 client.wg_endpoint = None
+            age = (now - as_utc(client.wg_last_handshake)).total_seconds() if client.wg_last_handshake else None
+            client.wg_handshake_state = (
+                "none" if age is None else
+                "fresh" if age < 180 else
+                "stale" if age < prune_secs * 0.75 else "critical"
+            )
     except Exception as e:
         wg_error = True
         logger.warning(f"Failed to fetch WireGuard stats: {e}")

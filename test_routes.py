@@ -651,3 +651,21 @@ def test_dashboard_shows_wg_error_banner(url_fleet, mock_wg, host_key):
     mock_wg.list_peers.side_effect = RuntimeError("wg failed")
     page = test_client.get('/fleet/bs26-ma').text
     assert 'class="wg-warning"' in page and 'Unavailable' in page
+
+@pytest.mark.parametrize('age,expected_cls', [
+    (timedelta(seconds=30), 'hs-fresh'),
+    (timedelta(minutes=10), 'hs-stale'),
+    (timedelta(minutes=25), 'hs-critical'),
+    (None, 'hs-none'),
+])
+def test_dashboard_handshake_staleness(age, expected_cls, url_fleet, mock_wg, host_key):
+    """Test handshake freshness classes on the fleet page"""
+    test_client, _, _ = url_fleet
+    enroll(test_client, host_key)
+    mock_wg.list_peers.return_value = [{
+        'public_key': 'client_pub',
+        'endpoint': '23.117.92.130:53796' if age else None,
+        'last_handshake': datetime.now(UTC) - age if age else None,
+    }]
+    page = test_client.get('/fleet/bs26-ma').text
+    assert f'class="hs {expected_cls}"' in page
