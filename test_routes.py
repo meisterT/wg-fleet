@@ -669,3 +669,5 @@ def test_dashboard_handshake_staleness(age, expected_cls, url_fleet, mock_wg, ho
     }]
     page = test_client.get('/fleet/bs26-ma').text
     assert f'class="hs {expected_cls}"' in page
+    assert 'id="client-search"' in page
+    assert f'data-stale="{"false" if expected_cls == "hs-fresh" else "true"}"' in page

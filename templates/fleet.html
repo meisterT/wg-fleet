@@ -78,6 +78,11 @@
             border-radius: 4px;
             color: #721c24;
         }
+        .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+        .filter-bar input { font-family: monospace; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; width: 260px; }
+        .filter-btn { font-family: monospace; padding: 5px 10px; border: 1px solid #ccc; border-radius: 4px; background: white; cursor: pointer; }
+        .filter-btn.active { background: #333; color: white; border-color: #333; }
+        .filter-count { color: #666; font-size: 0.9em; margin-left: auto; }
         .hs { padding: 2px 6px; border-radius: 3px; font-weight: bold; font-size: 0.85em; }
         .hs-fresh { background: #d4edda; color: #155724; }
         .hs-stale { background: #fff3cd; color: #856404; }
@@ -147,6 +152,14 @@
         Connection and handshake information is temporarily unavailable.
     </div>
     {% endif %}
+    <div class="filter-bar">
+        <input type="search" id="client-search" placeholder="Filter by hostname, site, IP...">
+        <button type="button" class="filter-btn active" data-filter="all">All</button>
+        <button type="button" class="filter-btn" data-filter="direct">Direct</button>
+        <button type="button" class="filter-btn" data-filter="wstunnel">wstunnel</button>
+        <button type="button" class="filter-btn" data-filter="stale">Stale / No handshake</button>
+        <span id="client-count" class="filter-count">Showing {{ clients|length }} of {{ clients|length }}</span>
+    </div>
     <table id="clients">
         <thead>
             <tr>
@@ -162,7 +175,9 @@
         </thead>
         <tbody>
         {% for client in clients %}
-            <tr>
+            {% set conn_type = 'none' if wg_error or not client.wg_endpoint else ('wstunnel' if client.wg_endpoint|tunneled else 'direct') %}
+            {% set is_stale = 'false' if wg_error else ('false' if client.wg_handshake_state == 'fresh' else 'true') %}
+            <tr data-conn="{{ conn_type }}" data-stale="{{ is_stale }}">
                 <td>{{ client.hostname or '(none)' }}</td>
                 <td>{{ client.site or '' }}</td>
                 <td>{{ client.assigned_ip }}</td>
@@ -219,6 +234,32 @@
                 rows.forEach(row => tbody.appendChild(row));
             });
         });
+
+        // Live search and quick status filter
+        const search = document.getElementById('client-search');
+        const buttons = document.querySelectorAll('.filter-btn');
+        const countEl = document.getElementById('client-count');
+        let filter = 'all';
+
+        function applyFilters() {
+            const q = search.value.trim().toLowerCase();
+            const rows = Array.from(document.querySelectorAll('#clients tbody tr'));
+            let shown = 0;
+            for (const r of rows) {
+                const ok = (filter === 'all' || (filter === 'stale' ? r.dataset.stale === 'true' : r.dataset.conn === filter))
+                    && (!q || r.textContent.toLowerCase().includes(q));
+                r.style.display = ok ? '' : 'none';
+                if (ok) shown++;
+            }
+            countEl.textContent = `Showing ${shown} of ${rows.length}`;
+        }
+
+        search.addEventListener('input', applyFilters);
+        buttons.forEach(b => b.addEventListener('click', () => {
+            filter = b.dataset.filter;
+            buttons.forEach(x => x.classList.toggle('active', x === b));
+            applyFilters();
+        }));
     </script>
 </body>
 </html>
